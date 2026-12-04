@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100b1d">
+  <title>Advertise on HBU</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #100b1d; color: #f7f1ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: 28px 16px; background: radial-gradient(ellipse at top, #30204b 0, #100b1d 58%); }
+    main { width: min(100%, 720px); margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; }
+    a { color: #d8b4fe; }
+    .back { color: #e9d5ff; text-decoration: none; font-weight: 700; }
+    .card { padding: clamp(20px, 5vw, 34px); border: 1px solid rgba(216,180,254,.22); border-radius: 22px; background: rgba(22,15,36,.92); box-shadow: 0 24px 80px rgba(0,0,0,.35); }
+    h1 { margin: 0 0 10px; font-size: clamp(30px, 7vw, 44px); letter-spacing: -.04em; }
+    .intro { color: #c4b5d5; line-height: 1.65; margin: 0 0 24px; }
+    form { display: grid; gap: 15px; }
+    label { display: grid; gap: 7px; color: #e9ddf7; font-size: 14px; font-weight: 700; }
+    input, select { width: 100%; min-height: 46px; padding: 11px 13px; border: 1px solid #514064; border-radius: 11px; background: #171022; color: #fff; font: inherit; }
+    input[type=file] { padding: 9px; }
+    input:focus, select:focus { outline: 2px solid #c084fc; outline-offset: 2px; }
+    .hint { color: #a99ab9; font-size: 12px; font-weight: 400; line-height: 1.5; }
+    button { min-height: 48px; border: 0; border-radius: 12px; padding: 12px 18px; background: linear-gradient(100deg, #a855f7, #7c3aed); color: white; font: inherit; font-weight: 800; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .preview-wrap { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    #preview { display: none; width: 180px; height: 150px; object-fit: contain; border: 1px solid #514064; border-radius: 12px; background: #090611; }
+    .status { min-height: 24px; color: #d8b4fe; line-height: 1.5; white-space: pre-wrap; }
+    .success { color: #86efac; }
+    .notice { margin-top: 18px; padding: 14px; border-radius: 12px; background: rgba(168,85,247,.12); color: #d9c8eb; line-height: 1.6; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="top"><a class="back" href="index.html">← Back to HBU</a><span>FROM HBU</span></div>
+    <section class="card">
+      <h1>Advertise on HBU</h1>
+      <p class="intro">Want to advertise something on this website? Send a request below. If Rocky approves it, your image will appear in the HBU home-screen ad spot and clicks will open the link you provide.</p>
+      <form id="ad-form">
+        <label>HBU username<input id="account-username" maxlength="24" autocomplete="username" required placeholder="Your HBU username"></label>
+        <label>HBU password<input id="account-password" type="password" autocomplete="current-password" required placeholder="Your HBU password"></label>
+        <p class="hint">Sign in to your HBU account before sending this request. Your password is only used to verify your account.</p>
+        <label>Advertiser or business name
+          <input id="advertiser" maxlength="60" autocomplete="organization" required placeholder="Your name or business">
+        </label>
+        <label>How can Rocky contact you?
+          <input id="contact" maxlength="160" required placeholder="Email address or Discord username">
+          <span class="hint">This is shared with Rocky so he can follow up about payment. Do not enter a password or other sensitive information.</span>
+        </label>
+        <label>Ad image
+          <input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required>
+          <span class="hint">PNG, JPG, WEBP, or GIF. Large images are optimized for the 300 × 250 ad space; large animated GIFs become a still image.</span>
+        </label>
+        <div class="preview-wrap"><img id="preview" alt="Ad image preview"><span class="hint" id="image-note">Your image preview will appear here.</span></div>
+        <label>Link the ad should open
+          <input id="destination" type="url" maxlength="2048" required placeholder="https://example.com">
+          <span class="hint">The destination must use HTTPS.</span>
+        </label>
+        <label>How long should the ad run?
+          <select id="duration" required>
+            <option value="1">1 day ($0.07 cents)</option>
+            <option value="3">3 days ($0.20 cents)</option>
+            <option value="7" selected>7 day ($0.44 cents)</option>
+            <option value="14">14 days ($0.85)</option>
+            <option value="30">30 days ($1.60)</option>
+          </select>
+        </label>
+        <button id="submit" type="submit">Send advertising request</button>
+      </form>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <div class="notice">Your HBU username must be signed in to submit. Your IP address is collected for abuse prevention and shown only to the site owner. Submitting a request does not automatically publish the ad. Rocky must review and approve it first. <strong>Rocky will reach out to you about payments shortly.</strong></div>
+    </section>
+  </main>
+  <script>
+    const gatewayUrl = "https://xvkjvuxhawlljakfkllu.supabase.co/functions/v1/hbu-gateway";
+    const anonKey = "sb_publishable_uyxd5lS77wdXpD56QF_lgg_zaujLjZZ";
+    function getDeviceId() {
+      const key = "hbu-device-id-v1";
+      let value = "";
+      try { value = localStorage.getItem(key) || ""; } catch {}
+      if (!/^[a-f0-9-]{36}$/i.test(value)) {
+        value = crypto.randomUUID();
+        try { localStorage.setItem(key, value); } catch {}
+      }
+      return value;
+    }
+    const deviceId = getDeviceId();
+    const imageInput = document.querySelector("#image");
+    const preview = document.querySelector("#preview");
+    const imageNote = document.querySelector("#image-note");
+    const status = document.querySelector("#status");
+    const submit = document.querySelector("#submit");
+    const MAX_AD_DATA_URL_LENGTH = 180000;
+    let imageData = "";
+    let imageSelection = 0;
+
+    function readImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not read that image."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function prepareAdImage(file) {
+      if (file.size <= 130000) {
+        const data = await readImage(file);
+        if (data.length <= MAX_AD_DATA_URL_LENGTH) return data;
+      }
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const image = new Image();
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error("Could not open that image."));
+          image.src = objectUrl;
+        });
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error("Could not open that image.");
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Your browser could not prepare the image.");
+        for (const width of [1200, 600, 300, 150]) {
+          const scale = Math.min(1, width / image.naturalWidth, (width * 5 / 6) / image.naturalHeight);
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          for (const quality of [0.85, 0.7, 0.5]) {
+            let data = canvas.toDataURL("image/webp", quality);
+            if (!data.startsWith("data:image/webp;")) data = canvas.toDataURL("image/jpeg", quality);
+            if (data.length <= MAX_AD_DATA_URL_LENGTH) return data;
+          }
+        }
+        throw new Error("Your browser could not optimize this image. Try another image.");
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+
+    imageInput.addEventListener("change", async () => {
+      const selection = ++imageSelection;
+      imageData = "";
+      preview.removeAttribute("src");
+      preview.style.display = "none";
+      imageNote.textContent = "Your image preview will appear here.";
+      submit.disabled = false;
+      status.textContent = "";
+      const file = imageInput.files?.[0];
+      if (!file) return;
+      if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
+        imageInput.value = "";
+        status.textContent = "Choose a PNG, JPG, WEBP, or GIF image.";
+        return;
+      }
+      submit.disabled = true;
+      status.textContent = "Preparing your image…";
+      try {
+        const data = await prepareAdImage(file);
+        if (selection !== imageSelection) return;
+        imageData = data;
+        preview.src = imageData;
+        preview.style.display = "block";
+        imageNote.textContent = file.name + (file.type === "image/gif" && !data.startsWith("data:image/gif;") ? " (optimized as a still image)" : "");
+        status.textContent = "";
+      } catch (error) {
+        if (selection === imageSelection) {
+          imageInput.value = "";
+          status.textContent = error.message;
+        }
+      } finally {
+        if (selection === imageSelection) submit.disabled = false;
+      }
+    });
+
+    document.querySelector("#ad-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const username = document.querySelector("#account-username").value.trim();
+      const password = document.querySelector("#account-password").value;
+      const advertiser = document.querySelector("#advertiser").value.trim();
+      const contact = document.querySelector("#contact").value.trim();
+      const destinationText = document.querySelector("#destination").value.trim();
+      const duration = Number(document.querySelector("#duration").value);
+      if (!imageData) { status.textContent = "Choose an ad image first."; return; }
+      let destination;
+      try { destination = new URL(destinationText); } catch { status.textContent = "Enter a valid HTTPS link."; return; }
+      if (destination.protocol !== "https:") { status.textContent = "The ad destination must start with https://."; return; }
+      submit.disabled = true;
+      imageInput.disabled = true;
+      status.classList.remove("success");
+      status.textContent = "Sending your request…";
+      try {
+        const response = await fetch(gatewayUrl + "/functions/v1/send-message", {
+          method: "POST",
+          headers: { apikey: anonKey, "Content-Type": "application/json", "X-HBU-Device-ID": deviceId },
+          body: JSON.stringify({ action: "submit_ad", username, password, device_id: deviceId, advertiser_name: advertiser, contact, image_data: imageData, target_url: destination.href, duration_days: duration })
+        });
+        const body = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(body?.error || body?.message || body?.hint || (response.status === 413 ? "The request was too large to send. Try a different image." : "The request could not be sent."));
+        document.querySelector("#ad-form").reset();
+        document.querySelector("#account-password").value = "";
+        imageData = "";
+        preview.removeAttribute("src");
+        preview.style.display = "none";
+        imageNote.textContent = "Your image preview will appear here.";
+        status.textContent = "Request sent! Rocky will review it, then reach out to you about payments shortly.";
+        status.classList.add("success");
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+        imageInput.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
