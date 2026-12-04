@@ -1,0 +1,47 @@
+name: Update games manifest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/**"
+      - "!games/games.json"
+      - "scripts/build-games-manifest.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build games manifest
+        run: node scripts/build-games-manifest.mjs
+
+      - name: Create or update manifest pull request
+        id: cpr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/update-games-manifest
+          delete-branch: true
+          commit-message: "Update games manifest"
+          title: "Update games manifest"
+          body: |
+            Automatically generated update to games/games.json after game files changed.
+          add-paths: |
+            games/games.json
+
+      - name: Enable auto-merge
+        if: steps.cpr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ steps.cpr.outputs.pull-request-url }}
+        run: gh pr merge --auto --squash "$PR_URL"
