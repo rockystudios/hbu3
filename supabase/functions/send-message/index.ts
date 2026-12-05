@@ -334,6 +334,7 @@ async function openai(messages: unknown[], asJson: boolean, maxTokens: number): 
     body: JSON.stringify({
       model: MODEL,
       messages,
+      store: false,
       temperature: 0.2,
       max_tokens: maxTokens,
       ...(asJson ? { response_format: { type: "json_object" } } : {}),
