@@ -6200,6 +6200,7 @@
       const current = account;
       const revision = chatSendRevision;
       if (pendingMessages.some(item => item.convo === convo)) return;
+      if (window.HBUDmCrypto) await window.HBUDmCrypto.prepare(current, rpc);
       try {
         let messages;
         if (convo === "everyone" || convo === "arlington:main" || convo.startsWith("school:")) {
