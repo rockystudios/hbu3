@@ -142,6 +142,10 @@
       p_wrapped_private: packageData.wrapped, p_salt: packageData.salt
     });
   }
+  async function prepare(account, rpc) {
+    try { await unlock(account, rpc); return true; }
+    catch (error) { console.warn("Could not prepare this account's DM encryption key.", error); return false; }
+  }
   function lock() { unlocked = null; owner = ""; accountRef = null; publicKeyCache.clear(); }
-  window.HBUDmCrypto = { encryptFor, decryptForRows, rewrapForPassword, lock, isEncrypted: value => typeof value === "string" && value.startsWith(PREFIX) };
+  window.HBUDmCrypto = { prepare, encryptFor, decryptForRows, rewrapForPassword, lock, isEncrypted: value => typeof value === "string" && value.startsWith(PREFIX) };
 })();
