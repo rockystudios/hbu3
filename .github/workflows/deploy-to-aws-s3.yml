@@ -25,17 +25,16 @@ jobs:
       - name: Validate deployment settings
         env:
           AWS_S3_BUCKET: ${{ vars.AWS_S3_BUCKET }}
-          AWS_ROLE_TO_ASSUME: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           HBU2_SYNC_TOKEN: ${{ secrets.HBU2_SYNC_TOKEN }}
         run: |
           test -n "$AWS_S3_BUCKET" || { echo "::error::Set repository variable AWS_S3_BUCKET."; exit 1; }
-          test -n "$AWS_ROLE_TO_ASSUME" || { echo "::error::Set repository secret AWS_ROLE_TO_ASSUME."; exit 1; }
           test -n "$HBU2_SYNC_TOKEN" || { echo "::error::Set repository secret HBU2_SYNC_TOKEN."; exit 1; }
 
-      - name: Configure AWS credentials with GitHub OIDC
+      - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-2
 
       - name: Publish HBU3 to the AWS website
