@@ -90,9 +90,6 @@ test("the private key is stored only as a password-wrapped package", async () =>
 });
 
 test("tampered ciphertext and a wrong password do not reveal plaintext", async () => {
-  const envelope = await client().encryptFor("not used", "bob", alice, rpc).catch(() => null);
-  assert.equal(envelope, null);
-
   const aliceCrypto = client();
   const encrypted = await aliceCrypto.encryptFor("secret", "bob", alice, rpc);
   const tampered = encrypted.slice(0, -2) + "AA";
@@ -100,6 +97,17 @@ test("tampered ciphertext and a wrong password do not reveal plaintext", async (
   const [bad] = await bobCrypto.decryptForRows([{ user: "alice", message: tampered }], "bob", "alice", bob, rpc);
   assert.equal(bad.decryptError, true);
   assert.match(bad.message, /Could not decrypt/);
+
+  const wrongPasswordClient = client();
+  const wrongPassword = { username: "bob", password: "incorrect-password" };
+  const [locked] = await wrongPasswordClient.decryptForRows(
+    [{ user: "alice", message: encrypted }],
+    "bob",
+    "alice",
+    wrongPassword,
+    rpc
+  );
+  assert.equal(locked.decryptError, true);
 });
 
 test("pre-encryption messages remain visibly marked as plaintext history", async () => {
