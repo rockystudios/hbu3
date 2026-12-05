@@ -1,4 +1,4 @@
-name: Deploy website to AWS S3
+name: Publish HBU3 to HBU2 and AWS
 
 on:
   push:
@@ -11,25 +11,26 @@ permissions:
   id-token: write
 
 concurrency:
-  group: aws-s3-deploy
+  group: publish-hbu3-everywhere
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    name: Sync website to S3
+  publish:
+    name: Update HBU2 and AWS from HBU3
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out HBU3
         uses: actions/checkout@v4
 
       - name: Validate deployment settings
         env:
           AWS_S3_BUCKET: ${{ vars.AWS_S3_BUCKET }}
+          AWS_ROLE_TO_ASSUME: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          HBU2_SYNC_TOKEN: ${{ secrets.HBU2_SYNC_TOKEN }}
         run: |
-          if [ -z "$AWS_S3_BUCKET" ]; then
-            echo "::error::Set the AWS_S3_BUCKET repository variable in GitHub Settings > Secrets and variables > Actions."
-            exit 1
-          fi
+          test -n "$AWS_S3_BUCKET" || { echo "::error::Set repository variable AWS_S3_BUCKET."; exit 1; }
+          test -n "$AWS_ROLE_TO_ASSUME" || { echo "::error::Set repository secret AWS_ROLE_TO_ASSUME."; exit 1; }
+          test -n "$HBU2_SYNC_TOKEN" || { echo "::error::Set repository secret HBU2_SYNC_TOKEN."; exit 1; }
 
       - name: Configure AWS credentials with GitHub OIDC
         uses: aws-actions/configure-aws-credentials@v4
@@ -37,12 +38,35 @@ jobs:
           role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           aws-region: us-east-2
 
-      - name: Deploy website files
+      - name: Publish HBU3 to the AWS website
         env:
           AWS_S3_BUCKET: ${{ vars.AWS_S3_BUCKET }}
         run: |
-          aws s3 sync . "s3://$AWS_S3_BUCKET" \
+          aws s3 sync . "s3://$AWS_S3_BUCKET" --delete \
             --exclude ".git/*" \
             --exclude ".github/*" \
             --exclude "node_modules/*" \
             --exclude ".DS_Store"
+
+      - name: Mirror HBU3 files into the HBU2 repository
+        env:
+          HBU2_SYNC_TOKEN: ${{ secrets.HBU2_SYNC_TOKEN }}
+        run: |
+          git clone "https://x-access-token:${HBU2_SYNC_TOKEN}@github.com/rockystudios/HBU2.git" hbu2-mirror
+          rsync -a --delete \
+            --exclude ".git/" \
+            --exclude ".github/" \
+            --exclude "node_modules/" \
+            --exclude ".DS_Store" \
+            ./ hbu2-mirror/
+
+          cd hbu2-mirror
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "HBU2 already matches HBU3."
+          else
+            git commit -m "Sync website from HBU3"
+            git push origin HEAD:main
+          fi
