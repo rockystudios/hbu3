@@ -99,8 +99,9 @@ test("opens automatically by default with the current URL in an about:blank fram
   assert.equal(reminder.open, true);
   assert.match(reminder.children[1].textContent, /closing the previous HBU tab/i);
   assert.match(reminder.children[1].textContent, /Keep this about:blank tab open/i);
-  reminder.children[2].handlers.click();
-  assert.equal(reminder.open, false);
+  assert.equal(reminder.children[2].tag, "form");
+  assert.equal(reminder.children[2].method, "dialog");
+  assert.equal(reminder.children[2].children[0].type, "submit");
   t.frames[0].handlers.load();
   assert.equal(t.originalCloseAttempts(), 1);
 });

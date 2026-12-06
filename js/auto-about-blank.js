@@ -53,11 +53,13 @@
       message.id = "close-old-tab-message";
       message.textContent = "We recommend closing the previous HBU tab: the tab you opened this one from. Keep this about:blank tab open to use HBU.";
       const dismiss = doc.createElement("button");
-      dismiss.type = "button";
+      dismiss.type = "submit";
       dismiss.textContent = "OK";
       dismiss.style.cssText = "padding:8px 18px;border:0;border-radius:8px;background:#7e22ce;color:#fff;font:inherit;cursor:pointer";
-      dismiss.addEventListener("click", () => reminder.close());
-      reminder.append(title, message, dismiss);
+      const form = doc.createElement("form");
+      form.method = "dialog";
+      form.append(dismiss);
+      reminder.append(title, message, form);
       doc.body.append(reminder);
       reminder.showModal();
       tab.opener = null;
