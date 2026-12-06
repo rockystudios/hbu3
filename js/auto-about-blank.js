@@ -95,6 +95,7 @@
     const toggle = document.querySelector("#auto-blank-toggle");
     const status = document.querySelector("#auto-blank-status");
     const dialog = document.querySelector("#auto-blank-confirm");
+    const helpDialog = document.querySelector("#auto-blank-help-dialog");
 
     function updateSetting() {
       toggle.textContent = enabled ? "Disable auto open in about:blank" : "Enable auto open in about:blank";
@@ -120,9 +121,11 @@
 
     updateSetting();
     document.querySelector("#about-blank-button").addEventListener("click", openManually);
+    document.querySelector("#auto-blank-settings-help").addEventListener("click", () => helpDialog.showModal());
+    document.querySelector("#auto-blank-help-close").addEventListener("click", () => helpDialog.close());
     document.addEventListener("click", event => {
       if (!reopenOnClick || !enabled || !event.isTrusted) return;
-      if (event.target?.closest?.("#about-blank-button, #auto-blank-toggle, #auto-blank-confirm")) return;
+      if (event.target?.closest?.("#about-blank-button, #auto-blank-toggle, #auto-blank-confirm, #auto-blank-settings-help, #auto-blank-help-dialog")) return;
       attemptOpen();
       updateSetting();
     });

@@ -196,6 +196,19 @@ test("manual opening inside an embedded HBU does not close its parent tab", () =
   assert.equal(t.originalCloseAttempts(), 0);
 });
 
+test("pop-up help opens from settings", () => {
+  const t = setup({ blocked: true });
+  const dialog = t.element("#auto-blank-help-dialog");
+  t.element("#auto-blank-settings-help").click();
+  assert.equal(dialog.open, true);
+  t.element("#auto-blank-help-close").click();
+  assert.equal(dialog.open, false);
+  t.clickPage({ settingsControl: true });
+  assert.equal(t.opened.length, 1);
+  assert.match(page, /Your browser controls pop-up permissions/);
+  assert.match(page, /site settings and allow pop-ups for this site/);
+});
+
 test("storage errors are reported without claiming the setting was changed", () => {
   const t = setup({ embedded: true, storageFails: true });
   assert.match(t.element("#auto-blank-status").textContent, /could not read/i);
