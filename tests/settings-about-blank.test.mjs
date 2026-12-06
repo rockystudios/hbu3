@@ -73,6 +73,7 @@ test("opens automatically by default with the current URL in an about:blank fram
   assert.equal(t.tab.opener, null);
   assert.equal(t.focused(), true);
   assert.equal(t.originalCloseAttempts(), 0);
+  assert.equal(t.element("#auto-blank-notice").open, true);
   assert.match(t.element("#auto-blank-notice-text").textContent, /close it yourself/i);
   t.frames[0].handlers.load();
   assert.equal(t.originalCloseAttempts(), 1);
@@ -105,10 +106,13 @@ test("disable requires confirmation, persists, and can be re-enabled", () => {
 
 test("blocked and failed pop-ups report errors and retain the original page", () => {
   const blocked = setup({ blocked: true });
-  assert.equal(blocked.element("#auto-blank-notice").hidden, false);
+  assert.equal(blocked.element("#auto-blank-notice").open, true);
   assert.match(blocked.element("#auto-blank-notice-text").textContent, /pop-up blocked/i);
   blocked.element("#auto-blank-retry").click();
   assert.equal(blocked.opened.length, 2);
+  assert.equal(blocked.element("#auto-blank-notice").open, true);
+  blocked.element("#auto-blank-dismiss").click();
+  assert.equal(blocked.element("#auto-blank-notice").open, false);
   const failed = setup({ tabError: true });
   assert.equal(failed.closed(), true);
   assert.match(failed.element("#auto-blank-notice-text").textContent, /could not open/i);
@@ -129,6 +133,7 @@ test("manual opening inside an embedded HBU does not close its parent tab", () =
   assert.equal(t.focused(), true);
   assert.equal(t.frames[0].handlers.load, undefined);
   assert.equal(t.originalCloseAttempts(), 0);
+  assert.equal(t.element("#auto-blank-notice").open, false);
 });
 
 test("storage errors are reported without claiming the setting was changed", () => {
@@ -149,4 +154,5 @@ test("settings follow changes from other tabs and the old about:blank announceme
   assert.doesNotMatch(page, /whats-new-about-blank|Added about:blank/);
   assert.match(page, /src="js\/auto-about-blank\.js"/);
   assert.match(page, /id="auto-blank-confirm"/);
+  assert.match(page, /<dialog[^>]+id="auto-blank-notice"/);
 });

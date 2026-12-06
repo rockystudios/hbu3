@@ -73,7 +73,8 @@
 
     function showNotice(message) {
       noticeText.textContent = message;
-      notice.hidden = !message;
+      if (message && !notice.open) notice.showModal();
+      else if (!message && notice.open) notice.close();
     }
     function updateSetting() {
       toggle.textContent = enabled ? "Disable auto open in about:blank" : "Enable auto open in about:blank";
