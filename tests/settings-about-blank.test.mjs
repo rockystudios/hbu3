@@ -103,6 +103,19 @@ test("blocked and failed pop-ups report errors and retain the original page", ()
   assert.match(failed.element("#auto-blank-notice-text").textContent, /could not open/i);
 });
 
+test("pop-up help opens from the blocked notice and settings", () => {
+  const t = setup({ blocked: true });
+  const dialog = t.element("#auto-blank-help-dialog");
+  t.element("#auto-blank-help").click();
+  assert.equal(dialog.open, true);
+  t.element("#auto-blank-help-close").click();
+  assert.equal(dialog.open, false);
+  t.element("#auto-blank-settings-help").click();
+  assert.equal(dialog.open, true);
+  assert.match(page, /Your browser controls pop-up permissions/);
+  assert.match(page, /site settings and allow pop-ups for this site/);
+});
+
 test("storage errors are reported without claiming the setting was changed", () => {
   const t = setup({ embedded: true, storageFails: true });
   assert.match(t.element("#auto-blank-notice-text").textContent, /could not read/i);

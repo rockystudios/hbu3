@@ -160,7 +160,7 @@ On small screens, HBU adapts the app windows and controls automatically. In chat
 
 When HBU's tab is hidden, a privacy cover displays `assets/privacy.png` and is removed when the tab becomes visible again. The cover stays white if the image is missing or fails to load. Fullscreen is exited when possible so the cover can appear. Browsers control tab previews and may capture them before the page receives the visibility event; this is not a security or lock-screen feature.
 
-HBU attempts to open in an **about:blank** tab automatically when loaded at the top level. Browsers may block automatic pop-ups; if that happens, use the displayed button or allow pop-ups for HBU. The original tab stays open. In **Settings**, choose **Disable auto open in about:blank** and confirm to turn it off on this browser; the same control can turn it back on. The preference is stored on the device and resets if site data is cleared. The manual about:blank button remains available.
+HBU attempts to open in an **about:blank** tab automatically when loaded at the top level. Browsers may block automatic pop-ups; if that happens, use **Open about:blank** to try again, or **How to allow pop-ups** for instructions. Browsers control this permission; HBU cannot enable it directly. The original tab stays open. In **Settings**, choose **Disable auto open in about:blank** and confirm to turn it off on this browser; the same control can turn it back on. The preference is stored on the device and resets if site data is cleared. The manual about:blank button remains available.
 
 An about:blank tab is not a privacy or security guarantee: the original site, network requests and browser or device monitoring may still be visible.
 

@@ -13,7 +13,7 @@
     let tab;
     try {
       tab = window.open("about:blank", "_blank");
-      if (!tab) return "Pop-up blocked. Allow pop-ups for HBU or use the button below.";
+      if (!tab) return "Pop-up blocked. Try opening it again or learn how to allow pop-ups for HBU.";
       const doc = tab.document;
       doc.title = "Clever";
       const sourceIcon = document.querySelector('link[rel="icon"]');
@@ -54,6 +54,7 @@
     const toggle = document.querySelector("#auto-blank-toggle");
     const status = document.querySelector("#auto-blank-status");
     const dialog = document.querySelector("#auto-blank-confirm");
+    const helpDialog = document.querySelector("#auto-blank-help-dialog");
 
     function showNotice(message) {
       noticeText.textContent = message;
@@ -82,6 +83,9 @@
     updateSetting();
     document.querySelector("#about-blank-button").addEventListener("click", openManually);
     retry.addEventListener("click", openManually);
+    document.querySelector("#auto-blank-help").addEventListener("click", () => helpDialog.showModal());
+    document.querySelector("#auto-blank-settings-help").addEventListener("click", () => helpDialog.showModal());
+    document.querySelector("#auto-blank-help-close").addEventListener("click", () => helpDialog.close());
     document.querySelector("#auto-blank-dismiss").addEventListener("click", () => showNotice(""));
     toggle.addEventListener("click", () => {
       if (enabled) dialog.showModal();
