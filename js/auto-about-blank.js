@@ -1,19 +1,20 @@
 (function () {
   const key = "hbu-auto-about-blank-disabled";
   let enabled = true;
-  let startupMessage = "";
+  let reopenOnClick = false;
+  let lastError = "";
   try {
     enabled = localStorage.getItem(key) !== "1";
   } catch (error) {
     console.warn("Could not read the about:blank preference.", error);
-    startupMessage = "Your browser could not read the about:blank preference.";
+    lastError = "Your browser could not read the about:blank preference.";
   }
 
   function openAboutBlank() {
     let tab;
     try {
       tab = window.open("about:blank", "_blank");
-      if (!tab) return "Pop-up blocked. Try opening it again or learn how to allow pop-ups for HBU.";
+      if (!tab) return { opened: false, blocked: true, error: "Pop-up blocked. Allow pop-ups for HBU in your browser settings." };
       const doc = tab.document;
       doc.title = "Clever";
       const sourceIcon = document.querySelector('link[rel="icon"]');
@@ -30,45 +31,83 @@
       frame.style.cssText = "display:block;width:100%;height:100%;border:0";
       frame.allow = "autoplay; fullscreen; gamepad; clipboard-read; clipboard-write";
       frame.allowFullscreen = true;
+      if (window.top === window) {
+        frame.addEventListener("load", () => {
+          try {
+            if (!tab.closed) window.close();
+          } catch (error) {
+            console.warn("Could not close the original HBU tab.", error);
+          }
+        }, { once: true });
+      }
       frame.src = window.location.href;
       doc.body.append(frame);
+      const reminder = doc.createElement("dialog");
+      reminder.style.cssText = "width:min(390px,calc(100vw - 64px));padding:24px;border:1px solid #c084fc;border-radius:16px;background:#171021;color:#fff;font:16px system-ui,sans-serif;box-shadow:0 0 55px rgba(168,85,247,.35)";
+      reminder.setAttribute("aria-labelledby", "close-old-tab-title");
+      reminder.setAttribute("aria-describedby", "close-old-tab-message");
+      const title = doc.createElement("h2");
+      title.id = "close-old-tab-title";
+      title.textContent = "Close the previous tab";
+      const message = doc.createElement("p");
+      message.id = "close-old-tab-message";
+      message.textContent = "We recommend closing the previous HBU tab: the tab you opened this one from. Keep this about:blank tab open to use HBU.";
+      const dismiss = doc.createElement("button");
+      dismiss.type = "button";
+      dismiss.textContent = "OK";
+      dismiss.style.cssText = "padding:8px 18px;border:0;border-radius:8px;background:#7e22ce;color:#fff;font:inherit;cursor:pointer";
+      dismiss.addEventListener("click", () => reminder.close());
+      reminder.append(title, message, dismiss);
+      doc.body.append(reminder);
+      reminder.showModal();
       tab.opener = null;
-      return "";
+      try {
+        tab.focus();
+      } catch (error) {
+        console.warn("Could not focus the new HBU tab.", error);
+      }
+      return { opened: true, blocked: false, error: "" };
     } catch (error) {
       if (tab) tab.close();
       console.error("Could not open HBU in about:blank.", error);
-      return "Could not open about:blank. Please try again.";
+      return { opened: false, blocked: false, error: "Could not open about:blank. Please try again." };
     }
+  }
+
+  function attemptOpen() {
+    const result = openAboutBlank();
+    reopenOnClick = enabled && (result.opened || result.blocked) && window.top === window;
+    if (result.error) {
+      lastError = result.error;
+      console.warn(result.error);
+    } else {
+      lastError = "";
+    }
+    return result;
   }
 
   // The new tab embeds HBU; never open another tab from inside an iframe.
   if (enabled && window.top === window) {
-    const error = openAboutBlank();
-    if (error) startupMessage = startupMessage ? `${startupMessage} ${error}` : error;
+    attemptOpen();
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    const notice = document.querySelector("#auto-blank-notice");
-    const noticeText = document.querySelector("#auto-blank-notice-text");
-    const retry = document.querySelector("#auto-blank-retry");
     const toggle = document.querySelector("#auto-blank-toggle");
     const status = document.querySelector("#auto-blank-status");
     const dialog = document.querySelector("#auto-blank-confirm");
     const helpDialog = document.querySelector("#auto-blank-help-dialog");
 
-    function showNotice(message) {
-      noticeText.textContent = message;
-      notice.hidden = !message;
-    }
     function updateSetting() {
       toggle.textContent = enabled ? "Disable auto open in about:blank" : "Enable auto open in about:blank";
-      status.textContent = `Auto open is ${enabled ? "on" : "off"} in this browser.`;
+      status.textContent = lastError || `Auto open is ${enabled ? "on" : "off"} in this browser.`;
     }
     function setEnabled(value) {
       try {
         if (value) localStorage.removeItem(key);
         else localStorage.setItem(key, "1");
         enabled = value;
+        if (!enabled) reopenOnClick = false;
+        lastError = "";
         updateSetting();
       } catch (error) {
         console.error("Could not save the about:blank preference.", error);
@@ -76,17 +115,20 @@
       }
     }
     function openManually() {
-      showNotice(openAboutBlank());
+      attemptOpen();
+      updateSetting();
     }
 
-    showNotice(startupMessage);
     updateSetting();
     document.querySelector("#about-blank-button").addEventListener("click", openManually);
-    retry.addEventListener("click", openManually);
-    document.querySelector("#auto-blank-help").addEventListener("click", () => helpDialog.showModal());
     document.querySelector("#auto-blank-settings-help").addEventListener("click", () => helpDialog.showModal());
     document.querySelector("#auto-blank-help-close").addEventListener("click", () => helpDialog.close());
-    document.querySelector("#auto-blank-dismiss").addEventListener("click", () => showNotice(""));
+    document.addEventListener("click", event => {
+      if (!reopenOnClick || !enabled || !event.isTrusted) return;
+      if (event.target?.closest?.("#about-blank-button, #auto-blank-toggle, #auto-blank-confirm, #auto-blank-settings-help, #auto-blank-help-dialog")) return;
+      attemptOpen();
+      updateSetting();
+    });
     toggle.addEventListener("click", () => {
       if (enabled) dialog.showModal();
       else setEnabled(true);
@@ -99,6 +141,8 @@
     window.addEventListener("storage", event => {
       if (event.key === key || event.key === null) {
         enabled = event.key === null || event.newValue !== "1";
+        if (!enabled) reopenOnClick = false;
+        lastError = "";
         updateSetting();
       }
     });
