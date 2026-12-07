@@ -3,11 +3,19 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { sqlSection } from "./sql-section.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const sql = fs.readFileSync(path.join(root, "supabase/account-recreation.sql"), "utf8");
+const sql = sqlSection("account-recreation.sql");
+const bundle = fs.readFileSync(path.join(root, "supabase/all.sql"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const edge = fs.readFileSync(path.join(root, "supabase/functions/send-message/index.ts"), "utf8");
+
+test("the recreation migration is last and shares the bundle transaction", () => {
+  assert.equal((bundle.match(/^begin;$/gm) || []).length, 1);
+  assert.equal((bundle.match(/^commit;$/gm) || []).length, 1);
+  assert.match(sql, /notify pgrst, 'reload schema';\s*commit;\s*$/);
+});
 
 test("existing accounts must re-create with the original credentials; new accounts and Rocky are exempt", () => {
   assert.match(sql, /add column if not exists recreation_required boolean not null default true/i);
