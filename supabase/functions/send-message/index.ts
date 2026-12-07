@@ -438,11 +438,11 @@ async function log(entry: Record<string, unknown>) {
   }
 }
 
-async function botPost(message: string) {
+async function botPost(message: string, receiver = "everyone") {
   await db("messages", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ user: BOT, receiver: "everyone", message: message.slice(0, MAX_LENGTH) }),
+    body: JSON.stringify({ user: BOT, receiver, message: message.slice(0, MAX_LENGTH) }),
   });
 }
 
@@ -655,7 +655,7 @@ const SPAM_REPEAT_MS = 20000;
 const SPAM_MUTE_MIN = 5;
 const recentSends = new Map<string, { at: number; text: string }[]>();
 
-async function spamCheck(name: string, text: string) {
+async function spamCheck(name: string, text: string, room = "everyone") {
   if (isAdmin(name)) return;
   const now = Date.now();
   const key = name.toLowerCase();
@@ -678,7 +678,12 @@ async function spamCheck(name: string, text: string) {
   });
   const why = same && !fast ? "repeating the same message" : "sending messages too fast";
   await log({ username: name, action: `auto-muted ${SPAM_MUTE_MIN}m for spam`, reason: why });
-  await botPost(`🔇 @${name} was muted for ${SPAM_MUTE_MIN} minutes for ${why}.`).catch(() => {});
+  try {
+    await botPost(`🔇 @${name} was muted for ${SPAM_MUTE_MIN} minutes for ${why}.`, room);
+  } catch (error) {
+    console.error("Could not announce spam mute.", error);
+    throw new UserError(`You were muted for ${SPAM_MUTE_MIN} minutes for ${why}, but the chat notice could not be posted.`, 429);
+  }
   throw new UserError(`You were muted for ${SPAM_MUTE_MIN} minutes for ${why}.`, 429);
 }
 
@@ -1582,6 +1587,12 @@ async function handleAdmin(action: string, staff: string, body: Record<string, u
     if (isAdmin(target.username)) throw new UserError("The admin is already all-powerful.");
     const next = typeof body.role === "string" && (await roleDefs(true)).has(body.role) ? body.role : null;
     const prevRole = await roleOf(target.username, true);
+    const room = body.receiver === undefined ? "everyone" : body.receiver;
+    if (next && next !== prevRole && (typeof room !== "string" ||
+        (room !== "everyone" && room !== "arlington:main" &&
+        !(room.startsWith("school:") && ARLINGTON_SCHOOL_SLUGS.has(room.slice(7)))))) {
+      throw new UserError("Open a main or school chat before giving a role.");
+    }
     await db(`accounts?username=eq.${enc(target.username)}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
@@ -1590,7 +1601,12 @@ async function handleAdmin(action: string, staff: string, body: Record<string, u
     await log({ username: target.username, action: next ? `made ${next} by ${staff}` : `role removed by ${staff}` });
     if (next && next !== prevRole) {
       const label = (await roleDefs()).get(next)?.label ?? next;
-      await botPost(`🎉 @${target.username} just got promoted to ${label}!`).catch(() => {});
+      try {
+        await botPost(`🎉 @${target.username} just got promoted to ${label}!`, String(room));
+      } catch (error) {
+        console.error("Could not announce role change.", error);
+        return json({ ok: true, warning: "The role was saved, but the chat notice could not be posted." });
+      }
     }
     return json({ ok: true });
   }
@@ -2020,6 +2036,14 @@ async function loadPrivateChat(req: Request, username: string, roomValue: unknow
   return Array.isArray(rows) ? rows.reverse() : [];
 }
 
+async function loadJoinAnnouncements() {
+  const rows = await db(
+    `messages?select=id,user,message,created_at&receiver=eq.everyone&user=eq.${enc(BOT)}&message=like.${enc("* just joined!")}&deleted_at=is.null&order=created_at.desc&limit=100`,
+  );
+  if (!Array.isArray(rows)) throw new Error("Could not load new-account announcements.");
+  return rows.filter((row) => typeof row.message === "string" && /^[A-Za-z0-9_]{3,20} just joined!$/.test(row.message));
+}
+
 async function loginAccount(req: Request, body: Record<string, unknown>) {
   if (typeof body.username !== "string" || typeof body.password !== "string") {
     throw new UserError("Missing username or password.");
@@ -2098,7 +2122,7 @@ async function handleRequest(req: Request): Promise<Response> {
     const isVoiceAction = typeof action === "string" && ["voice_list", "voice_create", "voice_token", "voice_kick"].includes(action);
     const isPresenceAction = action === "presence_ping";
     const isSchoolAction = action === "get_chat_profile" || action === "set_school" ||
-      action === "validate_student_id" || action === "invites_list" || action === "load_chat";
+      action === "validate_student_id" || action === "invites_list" || action === "load_chat" || action === "load_join_announcements";
     const isAdSubmit = action === "submit_ad";
     const isAdminAction = typeof action === "string" && (action.startsWith("admin_") || action === "app_ai" || action === "owner_ai" || action === "delete_message");
     if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction && typeof message !== "string")) {
@@ -2165,6 +2189,9 @@ async function handleRequest(req: Request): Promise<Response> {
     }
     if (action === "load_chat") {
       return json({ messages: await loadPrivateChat(req, realName, body.receiver) });
+    }
+    if (action === "load_join_announcements") {
+      return json({ announcements: await loadJoinAnnouncements() });
     }
     if (isPresenceAction) {
       await requireRateLimit(`account:${realName.toLowerCase()}`, "presence_ping", 15, 60);
@@ -2339,7 +2366,7 @@ async function handleRequest(req: Request): Promise<Response> {
         throw new UserError("Message not sent: " + safetyResult.reason, 422);
       }
     }
-    if (isPublicOrSchoolRoom) await spamCheck(realName, text);
+    if (isPublicOrSchoolRoom) await spamCheck(realName, text, target);
 
     let waitMs = COOLDOWN_MS;
     if (isPublicOrSchoolRoom && (settings.locked || settings.slow > 0) && !isAdmin(realName)) {
