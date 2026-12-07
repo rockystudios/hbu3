@@ -34,7 +34,56 @@ create extension if not exists pgcrypto with schema extensions;
 
 -- accounts: username, password, student_id
 alter table public.accounts add column if not exists student_id text;
-alter table public.accounts alter column student_id type text using student_id::text;
+do $student_id_type$
+declare
+  student_id_attnum smallint;
+  column_type oid;
+  trigger_row record;
+  trigger_names text[] := array[]::text[];
+  trigger_definitions text[] := array[]::text[];
+  trigger_states "char"[] := array[]::"char"[];
+  trigger_index integer;
+begin
+  select a.attnum, a.atttypid into student_id_attnum, column_type
+    from pg_attribute a
+   where a.attrelid = 'public.accounts'::regclass
+     and a.attname = 'student_id'
+     and not a.attisdropped;
+
+  if column_type <> 'text'::regtype then
+    for trigger_row in
+      select t.tgname, pg_get_triggerdef(t.oid) as definition, t.tgenabled
+        from pg_trigger t
+        join pg_depend d
+          on d.classid = 'pg_trigger'::regclass
+         and d.objid = t.oid
+         and d.refclassid = 'pg_class'::regclass
+         and d.refobjid = 'public.accounts'::regclass
+         and d.refobjsubid = student_id_attnum
+       where not t.tgisinternal
+    loop
+      trigger_names := array_append(trigger_names, trigger_row.tgname);
+      trigger_definitions := array_append(trigger_definitions, trigger_row.definition);
+      trigger_states := array_append(trigger_states, trigger_row.tgenabled);
+      execute format('drop trigger %I on public.accounts', trigger_row.tgname);
+    end loop;
+
+    alter table public.accounts alter column student_id type text using student_id::text;
+
+    for trigger_index in 1..coalesce(array_length(trigger_names, 1), 0)
+    loop
+      execute trigger_definitions[trigger_index];
+      if trigger_states[trigger_index] = 'D' then
+        execute format('alter table public.accounts disable trigger %I', trigger_names[trigger_index]);
+      elsif trigger_states[trigger_index] = 'R' then
+        execute format('alter table public.accounts enable replica trigger %I', trigger_names[trigger_index]);
+      elsif trigger_states[trigger_index] = 'A' then
+        execute format('alter table public.accounts enable always trigger %I', trigger_names[trigger_index]);
+      end if;
+    end loop;
+  end if;
+end;
+$student_id_type$;
 -- Student ID is collected after account creation; it may be null until then.
 alter table public.accounts alter column student_id drop not null;
 create unique index if not exists accounts_username_key on public.accounts (lower(username));

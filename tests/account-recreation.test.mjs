@@ -17,6 +17,15 @@ test("the recreation migration is last and shares the bundle transaction", () =>
   assert.match(sql, /notify pgrst, 'reload schema';\s*commit;\s*$/);
 });
 
+test("student ID type migration recreates dependent triggers and preserves their enabled state", () => {
+  assert.match(bundle, /select t\.tgname, pg_get_triggerdef\(t\.oid\) as definition, t\.tgenabled/i);
+  assert.match(bundle, /d\.refobjsubid = student_id_attnum/i);
+  assert.match(bundle, /execute trigger_definitions\[trigger_index\]/i);
+  assert.match(bundle, /enable replica trigger/i);
+  assert.match(bundle, /enable always trigger/i);
+  assert.match(bundle, /if column_type <> 'text'::regtype then/i);
+});
+
 test("existing accounts must re-create with the original credentials; new accounts and Rocky are exempt", () => {
   assert.match(sql, /add column if not exists recreation_required boolean not null default true/i);
   assert.match(sql, /alter column recreation_required set default false/i);
