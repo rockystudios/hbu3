@@ -5373,7 +5373,8 @@
         arlington_check_completed: result.arlington_check_completed === true,
         arlington_eligible: result.arlington_eligible === true,
         arlington_checked_at: result.arlington_checked_at || null,
-        school: result.school || null
+        school: result.school || null,
+        school_onboarding_completed: result.school_onboarding_completed === true
       };
       let mainRoomChanged = false;
       if (!isOwner()) {
