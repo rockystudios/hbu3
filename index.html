@@ -1443,6 +1443,10 @@
                     <summary>Banned users</summary>
                     <ul class="banned-list" id="banned-list"></ul>
                   </details>
+                  <details class="admin-fold" id="invite-review-section" hidden>
+                    <summary>Invitation reviews</summary>
+                    <ul class="banned-list" id="invite-review-list"></ul>
+                  </details>
                 </section>
                 <details class="admin-fold">
                 <summary>Filtered words</summary>
@@ -2892,6 +2896,8 @@
     const adminHours = document.querySelector("#admin-hours");
     const adminReason = document.querySelector("#admin-reason");
     const bannedList = document.querySelector("#banned-list");
+    const inviteReviewSection = document.querySelector("#invite-review-section");
+    const inviteReviewList = document.querySelector("#invite-review-list");
     const adminStatus = document.querySelector("#admin-status");
 
     const toastStack = document.querySelector("#toast-stack");
@@ -3685,12 +3691,48 @@
       await wordAction("admin_word_add", { word });
     });
 
+    function renderInviteReviews(rows) {
+      inviteReviewList.replaceChildren();
+      inviteReviewSection.hidden = staffRole !== "admin";
+      for (const row of rows) {
+        const item = document.createElement("li");
+        const detail = document.createElement("span");
+        const name = document.createElement("strong");
+        name.textContent = row.invited_by ? `${row.username} (invited by ${row.invited_by})` : row.username;
+        const reason = document.createElement("small");
+        reason.textContent = row.invite_review_reason || "An invited account was banned.";
+        const done = document.createElement("button");
+        done.type = "button";
+        done.className = "icon-button";
+        done.textContent = "Mark reviewed";
+        done.addEventListener("click", async () => {
+          done.disabled = true;
+          try {
+            await adminCall("admin_invite_review_done", { target: row.username });
+            await loadBanned();
+          } catch (error) {
+            adminStatus.textContent = error.message;
+            done.disabled = false;
+          }
+        });
+        detail.append(name, reason);
+        item.append(detail, done);
+        inviteReviewList.append(item);
+      }
+      if (staffRole === "admin" && !rows.length) {
+        const empty = document.createElement("li");
+        empty.textContent = "No invitation reviews pending.";
+        inviteReviewList.append(empty);
+      }
+    }
+
     async function loadBanned() {
       if (!isStaff()) return;
       try {
         const result = await adminCall("admin_list");
         renderBanned(Array.isArray(result.banned) ? result.banned : []);
         renderBotBlocked(Array.isArray(result.bot_blocked) ? result.bot_blocked : []);
+        renderInviteReviews(Array.isArray(result.invite_reviews) ? result.invite_reviews : []);
         if (!wordList.children.length || document.activeElement !== wordInput) loadWords();
         if (staffRole === "admin") {
           if (Array.isArray(result.role_defs) && result.role_defs.length) {
