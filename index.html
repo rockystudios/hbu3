@@ -1054,7 +1054,7 @@
           <span class="app-glyph app-chat" aria-hidden="true"><span class="app-badge" id="badge-chat" hidden></span></span>
           <span class="app-label">Chat</span>
         </button>
-        <button class="app-icon" type="button" data-app="invites">
+        <button class="app-icon" type="button" data-app="invites" hidden>
           <span class="app-glyph app-icon-invites" aria-hidden="true">✉️</span>
           <span class="app-label">Invites</span>
         </button>
@@ -4564,6 +4564,9 @@
         renameForm.reset();
         showToast(`Your username is now ${realName}.`);
         showChat();
+        if (!signupMode && result?.legacy_account === true && result.arlington_check_completed === true && result.arlington_eligible === true) {
+          showToast("HBU is now invite-only. Ask the owner or an existing HBU member for an invitation code if you want to invite someone new.");
+        }
       } catch (error) {
         showToast(`Could not change username: ${error.message}`);
       } finally {
@@ -5421,6 +5424,7 @@
         school: result.school || null,
         school_onboarding_completed: result.school_onboarding_completed === true
       };
+      updateInviteAppVisibility();
       let mainRoomChanged = false;
       if (!isOwner()) {
         const desiredMain = arlingtonProfile.arlington_eligible === true ? "arlington:main" : "everyone";
@@ -5581,7 +5585,15 @@
       }
     }
 
+    function updateInviteAppVisibility() {
+      const allowed = Boolean(account && arlingtonProfile?.arlington_check_completed === true && arlingtonProfile?.arlington_eligible === true);
+      const icon = document.querySelector('.app-icon[data-app="invites"]');
+      if (icon) icon.hidden = !allowed;
+      if (!allowed) closeApp("invites");
+    }
+
     function showChat() {
+      updateInviteAppVisibility();
       updateOwnerApp();
       if (notificationReady) renderNotifications(false);
       if (!document.querySelector("#win-profiles").hidden) openProfiles();
@@ -7121,6 +7133,7 @@
       clearOwnerAi();
       account = null;
       arlingtonProfile = null;
+      updateInviteAppVisibility();
       closeApp("owner");
       closeApp("owner-game-test");
       localNotes = [];
@@ -7851,7 +7864,7 @@
 
     function openApp(name, allowUninstalled = false) {
       const win = windowEls[name];
-      if (!win || (name === "owner" && !isOwner()) || (OFFICIAL_STORE[name] && !officialOn.has(name) && !allowUninstalled)) return;
+      if (!win || (name === "owner" && !isOwner()) || (name === "invites" && !(account && arlingtonProfile?.arlington_check_completed === true && arlingtonProfile?.arlington_eligible === true)) || (OFFICIAL_STORE[name] && !officialOn.has(name) && !allowUninstalled)) return;
       const wasClosed = win.hidden;
       if (wasClosed) {
         if (!win.style.width) placeWindow(win, name);
