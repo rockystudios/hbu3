@@ -2122,7 +2122,7 @@ async function handleRequest(req: Request): Promise<Response> {
     const isVoiceAction = typeof action === "string" && ["voice_list", "voice_create", "voice_token", "voice_kick"].includes(action);
     const isPresenceAction = action === "presence_ping";
     const isSchoolAction = action === "get_chat_profile" || action === "set_school" ||
-      action === "validate_student_id" || action === "invites_list" || action === "load_chat" || action === "load_join_announcements";
+      action === "validate_student_id" || action === "invites_list" || action === "load_chat";
     const isAdSubmit = action === "submit_ad";
     const isAdminAction = typeof action === "string" && (action.startsWith("admin_") || action === "app_ai" || action === "owner_ai" || action === "delete_message");
     if (typeof username !== "string" || typeof password !== "string" || (!isAdminAction && !isVoiceAction && !isAdSubmit && !isPresenceAction && !isSchoolAction && typeof message !== "string")) {
@@ -2188,10 +2188,10 @@ async function handleRequest(req: Request): Promise<Response> {
       return json({ invites, remaining: invites.length });
     }
     if (action === "load_chat") {
+      if (body.receiver === "hbu:signup-announcements") {
+        return json({ announcements: await loadJoinAnnouncements() });
+      }
       return json({ messages: await loadPrivateChat(req, realName, body.receiver) });
-    }
-    if (action === "load_join_announcements") {
-      return json({ announcements: await loadJoinAnnouncements() });
     }
     if (isPresenceAction) {
       await requireRateLimit(`account:${realName.toLowerCase()}`, "presence_ping", 15, 60);

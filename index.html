@@ -6387,7 +6387,7 @@
         if (convo !== currentConvo || account !== current || revision !== chatSendRevision || pendingMessages.some(item => item.convo === convo)) return;
         if (isGroupConvo(convo) && (!groupOf(convo) || groupOf(convo).left)) { dropMissingGroup(); return; }
         if (!Array.isArray(messages)) throw new Error("Unexpected message list.");
-        const result = await adminCall("load_join_announcements");
+        const result = await adminCall("load_chat", { receiver: "hbu:signup-announcements" });
         if (!Array.isArray(result?.announcements)) throw new Error("Unexpected new-account announcement list.");
         if (convo !== currentConvo || account !== current || revision !== chatSendRevision || pendingMessages.some(item => item.convo === convo)) return;
         if (isGroupConvo(convo) && (!groupOf(convo) || groupOf(convo).left)) { dropMissingGroup(); return; }

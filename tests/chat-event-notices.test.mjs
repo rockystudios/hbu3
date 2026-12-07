@@ -37,7 +37,7 @@ for (const convo of ["everyone", "arlington:main", "school:barrett", "Bob", "g:g
     const context = {
       account: { username: "Rocky" }, currentConvo: convo, chatSendRevision: 0, pendingMessages: [],
       window: { HBUDmCrypto: { prepare: async () => {}, decryptForRows: async rows => rows } },
-      adminCall: async action => action === "load_chat" ? { messages: [message] } : { announcements: [join] },
+      adminCall: async (_action, options) => options.receiver === "hbu:signup-announcements" ? { announcements: [join] } : { messages: [message] },
       rpc: async () => [message], creds: () => ({}), parseGroupMessage: () => null,
       isGroupConvo: name => name.startsWith("g:"), groupOf: () => ({}),
       loadGroupMessages: async () => [message], renderMessages: rows => { context.rendered = rows; },
@@ -70,6 +70,9 @@ test("global announcements load only actual signup notices from mod-bot", async 
   assert.equal(rows[0].message, "Alice just joined!");
   assert.match(query, /receiver=eq\.everyone&user=eq\.mod-bot/);
   assert.match(query, /deleted_at=is\.null/);
+  const handler = extract(edge, "async function handleRequest(", "\nDeno.serve");
+  assert.ok(handler.indexOf("const realName: string = await loginRes.json()") < handler.indexOf('body.receiver === "hbu:signup-announcements"'));
+  assert.match(handler, /if \(action === "load_chat"\) \{[\s\S]*?hbu:signup-announcements/);
 });
 
 test("spam mute notices are posted in the triggering room", async () => {
