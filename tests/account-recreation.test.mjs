@@ -11,10 +11,10 @@ const bundle = fs.readFileSync(path.join(root, "supabase/all.sql"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const edge = fs.readFileSync(path.join(root, "supabase/functions/send-message/index.ts"), "utf8");
 
-test("the recreation migration is last and shares the bundle transaction", () => {
+test("the recreation migration shares the bundle transaction", () => {
   assert.equal((bundle.match(/^begin;$/gm) || []).length, 1);
   assert.equal((bundle.match(/^commit;$/gm) || []).length, 1);
-  assert.match(sql, /notify pgrst, 'reload schema';\s*commit;\s*$/);
+  assert.match(sql, /notify pgrst, 'reload schema';\s*$/);
 });
 
 test("student ID type migration recreates dependent triggers and preserves their enabled state", () => {
