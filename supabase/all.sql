@@ -4201,4 +4201,41 @@ $$;
 
 notify pgrst, 'reload schema';
 
+-- ========== owner-give-invites.sql ==========
+create or replace function public.hbu_owner_give_invites(
+  p_username text, p_password text, p_target text, p_count integer
+)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  target_name text;
+  generated_code text;
+  codes text[] := array[]::text[];
+  invite_number integer;
+begin
+  perform public.hbu_owner_check(p_username, p_password);
+  if p_count is null or p_count < 1 or p_count > 20 then
+    raise exception 'Choose between 1 and 20 invitations.';
+  end if;
+  select username into target_name from public.accounts
+   where lower(username) = lower(trim(p_target)) for update;
+  if target_name is null then raise exception 'That user does not exist.'; end if;
+
+  for invite_number in 1..p_count loop
+    loop
+      generated_code := 'HBU-' || upper(encode(extensions.gen_random_bytes(5), 'hex'));
+      begin
+        insert into public.hbu_invites(code, inviter_username) values (generated_code, target_name);
+        codes := array_append(codes, generated_code);
+        exit;
+      exception when unique_violation then null;
+      end;
+    end loop;
+  end loop;
+  return jsonb_build_object('username', target_name, 'codes', codes);
+end;
+$$;
+revoke all on function public.hbu_owner_give_invites(text, text, text, integer) from public, anon, authenticated;
+grant execute on function public.hbu_owner_give_invites(text, text, text, integer) to anon, authenticated;
+notify pgrst, 'reload schema';
+
 commit;

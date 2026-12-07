@@ -11,6 +11,8 @@ Copy `supabase/all.sql` into the Supabase SQL Editor and run it after review. It
 
 Running `supabase/all.sql` marks existing accounts for one-time re-creation using the same username and password plus an unused invitation code. It preserves each account row and its existing data; Rocky is exempt, and accounts created afterward are unaffected. Re-running the bundle does not re-mark accounts. Deploy the updated `supabase/functions/send-message` Edge Function and publish the updated site as well. Re-creation remains subject to the Arlington signup-area check.
 
+In Owner > People, Rocky can give an existing account 1–20 extra invitation codes at a time. The codes appear for copying so Rocky can privately share one with someone who has not re-created their account yet; remaining codes appear in that account's Invitations app, subject to the existing Arlington location check. Run `supabase/all.sql` and deploy the updated `send-message` Edge Function to enable this feature.
+
 ## Proxy browser
 
 The **Proxy** app connects to a separately hosted browsing proxy; GitHub Pages cannot run the server. Enter the server's HTTPS origin in the app and press Connect. The address is saved on the current device. Closing the app unloads the proxy frame. Browsing traffic, including any credentials entered into websites, passes through the proxy operator; only use a server you trust. Some sites may not work, and browsers that block third-party storage or service workers may require opening the proxy server directly instead of embedding it.
