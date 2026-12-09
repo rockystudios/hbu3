@@ -6,12 +6,12 @@ import { Script } from "node:vm";
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 test("all inline JavaScript in index.html parses", () => {
-  const blocks = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)]
-    .filter(([, attributes, body]) => {
-      if (!body.trim() || /\\bsrc\\s*=/.test(attributes)) return false;
-      const type = attributes.match(/\\btype\\s*=\\s*["']?([^\\s"'>]+)/i)?.[1];
-      return !type || type === "text/javascript" || type === "application/javascript";
-    });
+  const scriptPattern = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+  const blocks = [...html.matchAll(scriptPattern)].filter(([, attributes, body]) => {
+    if (!body.trim() || /\bsrc\s*=/.test(attributes)) return false;
+    const type = attributes.match(/\btype\s*=\s*["']?([^\s"'>]+)/i)?.[1];
+    return !type || type === "text/javascript" || type === "application/javascript";
+  });
   assert.ok(blocks.length > 0, "expected inline scripts in index.html");
   for (const [index, match] of blocks.entries()) {
     assert.doesNotThrow(
@@ -32,11 +32,11 @@ test("HbuOS includes locally saved desktop customization controls", () => {
     "desktop-preset-load",
     "desktop-widget-panel"
   ]) {
-    assert.match(html, new RegExp('id="' + id + '"'), "missing #" + id);
+    assert.ok(html.includes('id="' + id + '"'), "missing #" + id);
   }
-  assert.match(html, /hbu-desktop-layout-v1/);
-  assert.match(html, /hbu-desktop-layout-presets-v1/);
-  assert.match(html, /data-widget-toggle=/);
-  assert.match(html, /addEventListener\("dragstart"/);
-  assert.match(html, /addEventListener\("contextmenu"/);
+  assert.ok(html.includes("hbu-desktop-layout-v1"));
+  assert.ok(html.includes("hbu-desktop-layout-presets-v1"));
+  assert.ok(html.includes("data-widget-toggle="));
+  assert.ok(html.includes('addEventListener("dragstart"'));
+  assert.ok(html.includes('addEventListener("contextmenu"'));
 });
