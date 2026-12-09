@@ -1,4 +1,4 @@
-name: Test encrypted direct messages
+name: Test HBU notifications and encrypted direct messages
 
 on:
   push:
@@ -6,6 +6,8 @@ on:
     paths:
       - "assets/dm-crypto.js"
       - "tests/dm-encryption.test.mjs"
+      - "index.html"
+      - "tests/notifications-app.test.mjs"
       - ".github/workflows/dm-encryption-tests.yml"
   workflow_dispatch:
 
@@ -17,4 +19,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/dm-encryption.test.mjs
+      - run: node --test tests/dm-encryption.test.mjs tests/notifications-app.test.mjs
