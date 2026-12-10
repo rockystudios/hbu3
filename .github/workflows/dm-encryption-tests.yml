@@ -1,4 +1,4 @@
-name: Test HBU notifications and encrypted direct messages
+name: Test HBU App Store, notifications and encrypted direct messages
 
 on:
   push:
@@ -9,6 +9,9 @@ on:
       - "index.html"
       - "tests/notifications-app.test.mjs"
       - "tests/desktop-layout.test.mjs"
+      - "tests/app-store.test.mjs"
+      - "supabase/all.sql"
+      - "supabase/app-store-ratings.sql"
       - ".github/workflows/dm-encryption-tests.yml"
   workflow_dispatch:
 
@@ -20,4 +23,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/dm-encryption.test.mjs tests/notifications-app.test.mjs tests/desktop-layout.test.mjs
+      - run: node --test tests/dm-encryption.test.mjs tests/notifications-app.test.mjs tests/desktop-layout.test.mjs tests/app-store.test.mjs
