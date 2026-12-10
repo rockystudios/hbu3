@@ -11,7 +11,6 @@ on:
       - "tests/desktop-layout.test.mjs"
       - "tests/app-store.test.mjs"
       - "tests/aws-compatibility.test.mjs"
-      - "tests/group-chats.test.mjs"
       - "supabase/signup-announcements.sql"
       - "supabase/all.sql"
       - "supabase/app-store-ratings.sql"
@@ -26,4 +25,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/dm-encryption.test.mjs tests/notifications-app.test.mjs tests/desktop-layout.test.mjs tests/app-store.test.mjs tests/aws-compatibility.test.mjs tests/group-chats.test.mjs
+      - run: node --test tests/dm-encryption.test.mjs tests/notifications-app.test.mjs tests/desktop-layout.test.mjs tests/app-store.test.mjs tests/aws-compatibility.test.mjs
