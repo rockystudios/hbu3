@@ -38,138 +38,106 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-2
 
-      - name: Find or create the CloudFront distribution
+      - name: Create the CloudFront distribution
         id: cloudfront
         shell: bash
         run: |
           set -euo pipefail
 
           ORIGIN_DOMAIN="${AWS_S3_BUCKET}.s3-website.${AWS_REGION}.amazonaws.com"
-          echo "Using the existing S3 static website as the CloudFront origin: $ORIGIN_DOMAIN"
+          echo "Creating HTTPS CloudFront for the existing S3 website: $ORIGIN_DOMAIN"
 
-          DISTRIBUTION_ID="$(aws cloudfront list-distributions --output json | jq -r --arg origin "$ORIGIN_DOMAIN" '
-            [
-              .DistributionList.Items[]?
-              | . as $distribution
-              | select(any($distribution.Origins.Items[]?; .DomainName == $origin))
-              | select(
-                  $distribution.DefaultCacheBehavior.TargetOriginId
-                  == (
-                    [$distribution.Origins.Items[]? | select(.DomainName == $origin) | .Id][0]
-                  )
-                )
-              | .Id
-            ][0] // empty
-          ')"
-
-          if [[ -z "$DISTRIBUTION_ID" ]]; then
-            echo "No existing HBU distribution was found. Creating one."
-            jq -n \
-              --arg caller "${GITHUB_REPOSITORY}-${GITHUB_RUN_ID}" \
-              --arg origin "$ORIGIN_DOMAIN" \
-              '{
-                CallerReference: $caller,
-                Aliases: { Quantity: 0 },
-                DefaultRootObject: "index.html",
-                Origins: {
-                  Quantity: 1,
-                  Items: [
-                    {
-                      Id: "hbu-s3-website-origin",
-                      DomainName: $origin,
-                      OriginPath: "",
-                      CustomHeaders: { Quantity: 0 },
-                      CustomOriginConfig: {
-                        HTTPPort: 80,
-                        HTTPSPort: 443,
-                        OriginProtocolPolicy: "http-only",
-                        OriginSslProtocols: {
-                          Quantity: 1,
-                          Items: ["TLSv1.2"]
-                        },
-                        OriginReadTimeout: 30,
-                        OriginKeepaliveTimeout: 5
+          jq -n \
+            --arg caller "hbu3-https-cloudfront-${AWS_S3_BUCKET}" \
+            --arg origin "$ORIGIN_DOMAIN" \
+            '{
+              CallerReference: $caller,
+              Aliases: { Quantity: 0 },
+              DefaultRootObject: "index.html",
+              Origins: {
+                Quantity: 1,
+                Items: [
+                  {
+                    Id: "hbu-s3-website-origin",
+                    DomainName: $origin,
+                    OriginPath: "",
+                    CustomHeaders: { Quantity: 0 },
+                    CustomOriginConfig: {
+                      HTTPPort: 80,
+                      HTTPSPort: 443,
+                      OriginProtocolPolicy: "http-only",
+                      OriginSslProtocols: {
+                        Quantity: 1,
+                        Items: ["TLSv1.2"]
                       },
-                      ConnectionAttempts: 3,
-                      ConnectionTimeout: 10,
-                      OriginShield: { Enabled: false }
-                    }
-                  ]
-                },
-                DefaultCacheBehavior: {
-                  TargetOriginId: "hbu-s3-website-origin",
-                  TrustedSigners: { Enabled: false, Quantity: 0 },
-                  TrustedKeyGroups: { Enabled: false, Quantity: 0 },
-                  ViewerProtocolPolicy: "redirect-to-https",
-                  AllowedMethods: {
+                      OriginReadTimeout: 30,
+                      OriginKeepaliveTimeout: 5
+                    },
+                    ConnectionAttempts: 3,
+                    ConnectionTimeout: 10,
+                    OriginShield: { Enabled: false }
+                  }
+                ]
+              },
+              DefaultCacheBehavior: {
+                TargetOriginId: "hbu-s3-website-origin",
+                TrustedSigners: { Enabled: false, Quantity: 0 },
+                TrustedKeyGroups: { Enabled: false, Quantity: 0 },
+                ViewerProtocolPolicy: "redirect-to-https",
+                AllowedMethods: {
+                  Quantity: 2,
+                  Items: ["GET", "HEAD"],
+                  CachedMethods: {
                     Quantity: 2,
-                    Items: ["GET", "HEAD"],
-                    CachedMethods: {
-                      Quantity: 2,
-                      Items: ["GET", "HEAD"]
-                    }
-                  },
-                  Compress: true,
-                  CachePolicyId: "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
-                  OriginRequestPolicyId: "b689b0a8-53d0-40ab-baf2-68738e2966ac"
-                },
-                Comment: "HTTPS frontend for the existing HBU S3 static website",
-                Enabled: true,
-                PriceClass: "PriceClass_100",
-                Restrictions: {
-                  GeoRestriction: {
-                    RestrictionType: "none",
-                    Quantity: 0
+                    Items: ["GET", "HEAD"]
                   }
                 },
-                ViewerCertificate: {
-                  CloudFrontDefaultCertificate: true,
-                  MinimumProtocolVersion: "TLSv1.2_2021"
-                },
-                HttpVersion: "http2and3",
-                IsIPV6Enabled: true
-              }' > distribution-config.json
+                Compress: true,
+                CachePolicyId: "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+                OriginRequestPolicyId: "b689b0a8-53d0-40ab-baf2-68738e2966ac"
+              },
+              Comment: "HTTPS frontend for the existing HBU S3 static website",
+              Enabled: true,
+              PriceClass: "PriceClass_100",
+              Restrictions: {
+                GeoRestriction: {
+                  RestrictionType: "none",
+                  Quantity: 0
+                }
+              },
+              ViewerCertificate: {
+                CloudFrontDefaultCertificate: true,
+                MinimumProtocolVersion: "TLSv1.2_2021"
+              },
+              HttpVersion: "http2and3",
+              IsIPV6Enabled: true
+            }' > distribution-config.json
 
-            CREATE_RESULT="$(aws cloudfront create-distribution --distribution-config file://distribution-config.json)"
-            DISTRIBUTION_ID="$(jq -r '.Distribution.Id' <<< "$CREATE_RESULT")"
-            test -n "$DISTRIBUTION_ID" && test "$DISTRIBUTION_ID" != "null"
-            echo "Created CloudFront distribution: $DISTRIBUTION_ID"
-          else
-            echo "Found the existing HBU CloudFront distribution: $DISTRIBUTION_ID"
-            aws cloudfront get-distribution-config --id "$DISTRIBUTION_ID" > distribution-current.json
-            ETAG="$(jq -r '.ETag' distribution-current.json)"
+          CREATE_RESULT="$(aws cloudfront create-distribution --distribution-config file://distribution-config.json)"
+          DISTRIBUTION_ID="$(jq -r '.Distribution.Id' <<< "$CREATE_RESULT")"
+          DOMAIN_NAME="$(jq -r '.Distribution.DomainName' <<< "$CREATE_RESULT")"
 
-            jq '
-              .DistributionConfig
-              | .DefaultRootObject = "index.html"
-              | .DefaultCacheBehavior |= (
-                  .ViewerProtocolPolicy = "redirect-to-https"
-                  | .CachePolicyId = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
-                  | .OriginRequestPolicyId = "b689b0a8-53d0-40ab-baf2-68738e2966ac"
-                  | del(.ForwardedValues, .MinTTL, .DefaultTTL, .MaxTTL)
-                )
-            ' distribution-current.json > distribution-updated.json
-
-            aws cloudfront update-distribution \
-              --id "$DISTRIBUTION_ID" \
-              --if-match "$ETAG" \
-              --distribution-config file://distribution-updated.json > /dev/null
-            echo "Updated the existing distribution to redirect viewers to HTTPS and disable caching."
-          fi
-
-          echo "Waiting for CloudFront to finish deploying..."
-          aws cloudfront wait distribution-deployed --id "$DISTRIBUTION_ID"
-
-          DISTRIBUTION_JSON="$(aws cloudfront get-distribution --id "$DISTRIBUTION_ID")"
-          DOMAIN_NAME="$(jq -r '.Distribution.DomainName' <<< "$DISTRIBUTION_JSON")"
-          STATUS="$(jq -r '.Distribution.Status' <<< "$DISTRIBUTION_JSON")"
-
+          test -n "$DISTRIBUTION_ID" && test "$DISTRIBUTION_ID" != "null"
           test -n "$DOMAIN_NAME" && test "$DOMAIN_NAME" != "null"
-          test "$STATUS" = "Deployed"
 
+          echo "Created CloudFront distribution: $DISTRIBUTION_ID"
+          echo "CloudFront HTTPS address: https://$DOMAIN_NAME"
           echo "distribution_id=$DISTRIBUTION_ID" >> "$GITHUB_OUTPUT"
           echo "domain_name=$DOMAIN_NAME" >> "$GITHUB_OUTPUT"
-          echo "CloudFront is deployed: https://$DOMAIN_NAME"
+
+          echo "Waiting for the public HTTPS site to become available..."
+          for attempt in {1..50}; do
+            status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "https://$DOMAIN_NAME/" || true)"
+            if [[ "$status" == "200" ]]; then
+              echo "CloudFront HTTPS website returned HTTP $status."
+              exit 0
+            fi
+            echo "CloudFront returned HTTP $status; retry $attempt/50."
+            sleep 30
+          done
+
+          echo "::error::The distribution was created, but its HTTPS website did not return HTTP 200 within the verification window."
+          exit 1
 
       - name: Verify the HTTPS website responds
         env:
