@@ -47,6 +47,22 @@ jobs:
             --exclude "node_modules/*" \
             --exclude ".DS_Store"
 
+      - name: Verify the uploaded AWS homepage has no GitHub redirect
+        env:
+          AWS_S3_BUCKET: ${{ vars.AWS_S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          aws s3 cp "s3://$AWS_S3_BUCKET/index.html" "$RUNNER_TEMP/aws-index.html"
+          if grep -Fq 'https://rockystudios.github.io/hbu3/' "$RUNNER_TEMP/aws-index.html"; then
+            echo "::error::The AWS homepage still contains the GitHub Pages redirect."
+            exit 1
+          fi
+          if grep -Fq 'const awsWebsiteHost = "hbu2.s3-website.us-east-2.amazonaws.com"' "$RUNNER_TEMP/aws-index.html"; then
+            echo "::error::The old AWS redirect script is still present in the uploaded homepage."
+            exit 1
+          fi
+          echo "Verified the actual S3 index.html object has no redirect to GitHub Pages."
+
       - name: Mirror HBU3 files into the HBU2 repository
         env:
           HBU2_SYNC_TOKEN: ${{ secrets.HBU2_SYNC_TOKEN }}
